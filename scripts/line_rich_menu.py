@@ -11,24 +11,22 @@ import requests
 from dotenv import load_dotenv
 
 
-MENU_NAME = "HomeVault E3 Menu"
+MENU_NAME = "Line-BookHelper Menu"
 MENU_WIDTH = 2500
-MENU_HEIGHT = 1686
+MENU_HEIGHT = 843
 CELL_COLS = 3
-CELL_ROWS = 2
+CELL_ROWS = 1
 CELL_WIDTH = MENU_WIDTH // CELL_COLS
 CELL_HEIGHT = MENU_HEIGHT // CELL_ROWS
 
 BUTTONS = [
-    ("COURSE", "e3 course", (13, 110, 253)),
-    ("UPCOMING", "e3 近期", (217, 119, 6)),
-    ("TIMELINE", "e3 timeline", (37, 99, 235)),
-    ("STATUS", "e3 狀態", (22, 163, 74)),
-    ("RELOGIN", "e3 relogin", (147, 51, 234)),
-    ("HELP", "e3 幫助", (71, 85, 105)),
+    ("WEATHER", "天氣", (13, 110, 253)),
+    ("STATUS", "chksys", (22, 163, 74)),
+    ("HELP", "幫助", (71, 85, 105)),
 ]
 
 FONT_5X7 = {
+    "W": ["10001", "10001", "10001", "10101", "10101", "10101", "01010"],
     "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
     "C": ["01110", "10001", "10000", "10000", "10000", "10001", "01110"],
     "E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
@@ -50,12 +48,12 @@ FONT_5X7 = {
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Create and bind LINE rich menu for HomeVault.")
+    parser = argparse.ArgumentParser(description="Create and bind LINE rich menu for Line-BookHelper.")
     project_root = Path(__file__).resolve().parents[1]
     parser.add_argument("--env", default=str(project_root / ".env"), help="Path to .env file")
     parser.add_argument("--image", default="", help="Optional PNG image path to upload")
-    parser.add_argument("--output-image", default="/tmp/homevault-richmenu.png", help="Generated PNG output path")
-    parser.add_argument("--alias", default="homevault-e3", help="Rich menu alias ID")
+    parser.add_argument("--output-image", default="/tmp/line-bookhelper-richmenu.png", help="Generated PNG output path")
+    parser.add_argument("--alias", default="line-bookhelper", help="Rich menu alias ID")
     return parser.parse_args()
 
 
@@ -88,7 +86,7 @@ def build_rich_menu_definition(alias_id):
         "size": {"width": MENU_WIDTH, "height": MENU_HEIGHT},
         "selected": True,
         "name": MENU_NAME,
-        "chatBarText": "HomeVault",
+        "chatBarText": "Line-BookHelper",
         "areas": areas,
     }
 

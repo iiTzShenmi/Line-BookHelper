@@ -1,5 +1,5 @@
 [Unit]
-Description=Cloudflared Tunnel Watchdog for HomeVault
+Description=Cloudflared Tunnel Watchdog for Line-BookHelper
 After=network-online.target cloudflared-tunnel.service
 Wants=network-online.target cloudflared-tunnel.service
 

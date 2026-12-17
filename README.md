@@ -1,104 +1,16 @@
-# HomeVault
+# Line-BookHelper
 
-A LINE bot focused on E3 course access, timelines, reminders, and lightweight utility features.
+LINE 群組輸入「測試查詢 姓名」可查詢 Book 和 Page。詳見[試算表與群組設定](docs/book_lookup.md)。
 
-## Features
+## 本機啟動
 
-- LINE bot webhook adapter
-- E3 login, relogin, logout, status, course, timeline, file browser
-- Reminder worker for upcoming events
-- Secure Level 1 file proxy for E3 downloads
-- Cloudflare quick tunnel support for temporary public access
+1. 執行 `python -m venv venv`，啟用虛擬環境後執行 `python -m pip install -r requirements.txt`。
+2. 在本機 .env 設定 LINE_CHANNEL_SECRET、LINE_CHANNEL_ACCESS_TOKEN 和書頁查詢所需的環境變數。
+3. 執行 `python app.py`。預設連接埠為 5000，健康檢查使用 GET /healthz，LINE Webhook 使用 HTTPS POST /callback。
+4. 執行 `python -m unittest test_book_lookup` 檢查簽章、群組限制與查詢。
 
-## Project Layout
-
-```text
-app.py
-agent/
-  config.py
-  platforms/
-    line/
-      app.py
-      background.py
-      messaging.py
-  features/
-    e3/
-      client.py
-      db.py
-      events.py
-      file_proxy.py
-      handler.py
-    weather/
-scripts/
-  line_rich_menu.py
-  cloudflared_tunnel.py
-  tunnel_watchdog.py
-deploy/
-  systemd/
-data/
-```
-
-## Setup
-
-1. Create a virtual environment:
-
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate
-   ```
-
-2. Install dependencies:
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. Configure [`.env`](/home/eason/server/.env):
-
-   ```env
-   PORT=5000
-   AUTO_RELOAD=1
-   LINE_CHANNEL_SECRET=...
-   LINE_CHANNEL_ACCESS_TOKEN=...
-   LINE_NOTIFY_USER_ID=...
-   PUBLIC_BASE_URL=auto
-   FILE_PROXY_SECRET=...
-   E3_FILE_PROXY_TTL_SECONDS=300
-   E3_FILE_PROXY_MAX_BYTES=26214400
-   ```
-
-4. Run:
-
-   ```bash
-   python3 app.py
-   ```
-
-## Common Commands
-
-```text
-天氣
-天氣 台北
-e3 幫助
-e3 login <帳號> <密碼>
-e3 relogin
-e3 logout
-e3 狀態
-e3 課程
-e3 近期
-e3 行事曆
-e3 檔案 <課名>
-e3 remind show
-e3 remind on
-e3 remind off
-```
-
-## LINE Rich Menu
-
-Create and bind the persistent rich menu with:
-
-```bash
-/home/eason/server/venv/bin/python /home/eason/server/scripts/line_rich_menu.py
-```
+「幫助」、help 和 homevault 都能顯示指令。支援「天氣 台北」和位置訊息。chksys 用於 Linux 主機狀態查詢，可指定 LINE_NOTIFY_USER_ID。
+scripts/line_rich_menu.py 會透過 LINE API 更換預設圖文選單，僅在要正式更新時執行。
 
 ## Temporary Public Tunnel
 
@@ -138,9 +50,3 @@ You can verify it with:
 ```bash
 loginctl show-user eason | grep Linger
 ```
-
-## Notes
-
-- The file proxy only works when users can reach your public URL.
-- For small-scale testing, the Cloudflare quick tunnel is enough.
-- For a stable long-term setup, move to a fixed public domain or named tunnel.

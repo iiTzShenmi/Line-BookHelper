@@ -3,10 +3,8 @@ import json
 import os
 import shutil
 import subprocess
-import time
 
-import requests
-from flask import Flask, Response, request
+from flask import Flask, request
 
 from agent.config import (
     auto_reload_enabled,
@@ -15,19 +13,11 @@ from agent.config import (
     port,
     tunnel_watchdog_state_file,
 )
-from agent.features.e3.reminders import start_reminder_worker
+from agent.features.book_lookup import book_command
 from agent.features.weather import handle_city_weather, handle_location_weather
-from agent.features.e3 import handle_e3_command
-from agent.features.e3.file_proxy import FileProxyError, FileProxySessionExpired, prepare_proxy_download
-from agent.platforms.line.background import (
-    build_processing_ack,
-    is_background_e3_command,
-    register_background_command,
-    start_e3_background_task,
-)
 from agent.platforms.line.messaging import (
-    e3_quick_reply_items,
     push_to_line,
+    reply_to_line,
     send_line_response,
     verify_signature,
 )
@@ -191,86 +181,6 @@ def _handle_chksys(reply_token, line_user_id):
         push_to_line(line_user_id, ack, logger)
 
 
-def _render_proxy_error_page(title, message, suggestion=""):
-    extra = f"<p>{suggestion}</p>" if suggestion else ""
-    return f"""<!doctype html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{title}</title>
-  <style>
-    body {{
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
-      color: #0f172a;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-    }}
-    .card {{
-      max-width: 560px;
-      width: 100%;
-      background: #ffffff;
-      border-radius: 18px;
-      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.12);
-      padding: 28px;
-    }}
-    h1 {{
-      margin: 0 0 12px;
-      font-size: 24px;
-    }}
-    p {{
-      line-height: 1.6;
-      margin: 0 0 10px;
-      color: #334155;
-    }}
-    .hint {{
-      margin-top: 18px;
-      padding: 14px 16px;
-      border-radius: 12px;
-      background: #eff6ff;
-      color: #1d4ed8;
-      font-weight: 600;
-    }}
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>{title}</h1>
-    <p>{message}</p>
-    {extra}
-  </div>
-</body>
-</html>"""
-
-
-def _normalize_shortcut_text(text):
-    normalized = (text or "").strip()
-    lowered = normalized.lower()
-    shortcut_map = {
-        "課程": "e3 course",
-        "course": "e3 course",
-        "近期": "e3 近期",
-        "upcoming": "e3 近期",
-        "作業": "e3 近期 作業",
-        "homework": "e3 近期 作業",
-        "行事曆": "e3 timeline 行事曆",
-        "calendar": "e3 timeline 行事曆",
-        "timeline": "e3 timeline",
-        "狀態": "e3 狀態",
-        "status": "e3 狀態",
-        "重登": "e3 relogin",
-        "relogin": "e3 relogin",
-        "幫助": "e3 幫助",
-        "help": "e3 幫助",
-    }
-    return shortcut_map.get(normalized) or shortcut_map.get(lowered) or normalized
-
-
 def _handle_weather_text(text, reply_token, line_user_id):
     parts = text[2:].strip()
     if parts:
@@ -283,79 +193,10 @@ def _handle_weather_text(text, reply_token, line_user_id):
         logger.warning("skip_reply reason=missing_reply_token message_type=text")
 
 
-def _handle_e3_text(text, reply_token, line_user_id):
-    if is_background_e3_command(text):
-        accepted, existing = register_background_command(line_user_id, text)
-        if not accepted:
-            logger.info(
-                "e3_background_duplicate user=%s text=%s age_ms=%s",
-                line_user_id,
-                text,
-                int((time.time() - existing["started_at"]) * 1000),
-            )
-            ack = "⏳ 這個 E3 指令已在處理中，請稍等一下，我完成後會直接推播結果。"
-        else:
-            logger.info("e3_background_queued user=%s text=%s", line_user_id, text)
-            ack = build_processing_ack(text)
-        if reply_token:
-            send_line_response(
-                reply_token,
-                line_user_id,
-                ack,
-                logger,
-                quick_reply_items=e3_quick_reply_items(),
-            )
-        else:
-            logger.warning("skip_reply reason=missing_reply_token message_type=text")
-        if accepted:
-            start_e3_background_task(
-                text,
-                line_user_id,
-                logger,
-                lambda user_id, payload: push_to_line(user_id, payload, logger),
-            )
-        return
-
-    result = handle_e3_command(text, logger, line_user_id)
+def _handle_help(reply_token, line_user_id):
+    reply = "支援指令：\n測試查詢 姓名（限指定群組）\n天氣 台北\n天氣\nchksys"
     if reply_token:
-        send_line_response(
-            reply_token,
-            line_user_id,
-            result,
-            logger,
-            quick_reply_items=e3_quick_reply_items(),
-        )
-    else:
-        logger.warning("skip_reply reason=missing_reply_token message_type=text")
-
-
-def _handle_homevault(reply_token, line_user_id):
-    reply = (
-        "支援指令：\n"
-        "1) 天氣 台北\n"
-        "2) 天氣\n"
-        "3) e3 login <帳號> <密碼>\n"
-        "4) e3 relogin\n"
-        "5) e3 課程 / e3 course\n"
-        "6) e3 近期 [作業/行事曆/考試]\n"
-        "7) e3 timeline / e3 行事曆 [作業/行事曆/考試]\n"
-        "8) e3 詳情 <編號>\n"
-        "9) e3 grades / e3 成績\n"
-        "10) e3 files <課名關鍵字>\n"
-        "11) e3 remind show/on/off\n"
-        "12) e3 幫助\n"
-        "13) chksys"
-    )
-    if reply_token:
-        send_line_response(
-            reply_token,
-            line_user_id,
-            reply,
-            logger,
-            quick_reply_items=e3_quick_reply_items(),
-        )
-    else:
-        logger.warning("skip_reply reason=missing_reply_token message_type=text")
+        send_line_response(reply_token, line_user_id, reply, logger)
 
 
 @app.route("/callback", methods=["POST"])
@@ -387,19 +228,18 @@ def callback():
 
         message_type = message.get("type")
         if message_type == "text":
-            text = _normalize_shortcut_text((message.get("text") or "").strip())
-            logger.info("line_text_received user=%s text=%s", line_user_id, text)
-
+            result = book_command(source, message.get("text") or "", logger)
+            if result is not None:
+                if result:
+                    reply_to_line(reply_token, [{"type": "text", "text": result}], logger)
+                continue
+            text = (message.get("text") or "").strip()
             if text.startswith("天氣"):
                 _handle_weather_text(text, reply_token, line_user_id)
-            elif text.lower().startswith("e3"):
-                _handle_e3_text(text, reply_token, line_user_id)
             elif text.lower() == "chksys":
                 _handle_chksys(reply_token, line_user_id)
-            elif text.lower() == "homevault":
-                _handle_homevault(reply_token, line_user_id)
-            else:
-                logger.info("ignore_message reason=unknown_text text=%s", text)
+            elif text.lower() in {"homevault", "help", "幫助"}:
+                _handle_help(reply_token, line_user_id)
             continue
 
         if message_type == "location":
@@ -420,60 +260,6 @@ def callback():
 @app.route("/healthz", methods=["GET"])
 def healthz():
     return "ok", 200
-
-
-@app.route("/e3/file/<token>", methods=["GET"])
-def e3_file_proxy(token):
-    try:
-        download = prepare_proxy_download(token)
-    except FileProxySessionExpired as exc:
-        return (
-            _render_proxy_error_page(exc.title, exc.message, "請回到 LINE 並輸入 `e3 relogin`，再重新點一次檔案。"),
-            exc.status_code,
-            {"Content-Type": "text/html; charset=utf-8"},
-        )
-    except FileProxyError as exc:
-        return (
-            _render_proxy_error_page(exc.title, exc.message),
-            exc.status_code,
-            {"Content-Type": "text/html; charset=utf-8"},
-        )
-    except requests.RequestException:
-        logger.exception("e3_file_proxy_request_failed")
-        return (
-            _render_proxy_error_page("E3 下載失敗", "伺服器目前無法從 E3 取得檔案，請稍後再試。"),
-            502,
-            {"Content-Type": "text/html; charset=utf-8"},
-        )
-
-    upstream = download["response"]
-
-    def generate():
-        try:
-            for chunk in upstream.iter_content(chunk_size=65536):
-                if chunk:
-                    yield chunk
-        finally:
-            upstream.close()
-
-    response = Response(generate(), content_type=download["content_type"])
-    response.headers["Content-Disposition"] = f'attachment; filename="{download["filename"]}"'
-    content_length = upstream.headers.get("Content-Length")
-    if content_length:
-        response.headers["Content-Length"] = content_length
-    return response
-
-
-def _should_start_background_worker():
-    if not auto_reload_enabled():
-        return True
-    import os
-
-    return os.getenv("WERKZEUG_RUN_MAIN") == "true"
-
-
-if _should_start_background_worker():
-    start_reminder_worker(lambda user_id, payload: push_to_line(user_id, payload, logger), logger)
 
 
 if __name__ == "__main__":

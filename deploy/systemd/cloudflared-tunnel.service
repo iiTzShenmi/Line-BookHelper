@@ -1,5 +1,5 @@
 [Unit]
-Description=Cloudflared Quick Tunnel for HomeVault
+Description=Cloudflared Quick Tunnel for Line-BookHelper
 After=network-online.target
 Wants=network-online.target
 

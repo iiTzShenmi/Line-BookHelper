@@ -10,18 +10,8 @@ from agent.config import line_channel_access_token, line_channel_secret
 LINE_TEXT_LIMIT = 5000
 
 
-def e3_quick_reply_items():
-    commands = [
-        ("課程", "e3 course"),
-        ("成績", "e3 grades"),
-        ("近期作業", "e3 近期 作業"),
-        ("近期行事曆", "e3 近期 行事曆"),
-        ("全部時間軸", "e3 timeline"),
-        ("提醒設定", "e3 remind show"),
-        ("狀態", "e3 狀態"),
-        ("重登", "e3 relogin"),
-        ("幫助", "e3 幫助"),
-    ]
+def default_quick_reply_items():
+    commands = [("天氣", "天氣"), ("幫助", "幫助")]
     return [
         {
             "type": "action",
@@ -33,10 +23,6 @@ def e3_quick_reply_items():
         }
         for label, text in commands
     ]
-
-
-def default_quick_reply_items():
-    return e3_quick_reply_items()
 
 
 def normalize_line_text(text):
