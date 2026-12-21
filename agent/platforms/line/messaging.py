@@ -11,7 +11,7 @@ LINE_TEXT_LIMIT = 5000
 
 
 def default_quick_reply_items():
-    commands = [("天氣", "天氣"), ("幫助", "幫助")]
+    commands = [("幫助", "幫助")]
     return [
         {
             "type": "action",

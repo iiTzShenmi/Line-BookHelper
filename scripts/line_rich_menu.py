@@ -14,13 +14,12 @@ from dotenv import load_dotenv
 MENU_NAME = "Line-BookHelper Menu"
 MENU_WIDTH = 2500
 MENU_HEIGHT = 843
-CELL_COLS = 3
+CELL_COLS = 2
 CELL_ROWS = 1
 CELL_WIDTH = MENU_WIDTH // CELL_COLS
 CELL_HEIGHT = MENU_HEIGHT // CELL_ROWS
 
 BUTTONS = [
-    ("WEATHER", "天氣", (13, 110, 253)),
     ("STATUS", "chksys", (22, 163, 74)),
     ("HELP", "幫助", (71, 85, 105)),
 ]

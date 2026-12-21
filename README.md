@@ -1,6 +1,6 @@
 # Line-BookHelper
 
-LINE 群組輸入「測試查詢 姓名」可查詢 Book 和 Page。詳見[試算表與群組設定](docs/book_lookup.md)。
+在授權的 LINE 私訊或群組輸入「查詢尺寸 姓名」可查詢 Book 和 Page。詳見[試算表與群組設定](docs/book_lookup.md)。
 
 ## 本機啟動
 
@@ -9,7 +9,7 @@ LINE 群組輸入「測試查詢 姓名」可查詢 Book 和 Page。詳見[試�
 3. 執行 `python app.py`。預設連接埠為 5000，健康檢查使用 GET /healthz，LINE Webhook 使用 HTTPS POST /callback。
 4. 執行 `python -m unittest test_book_lookup` 檢查簽章、群組限制與查詢。
 
-「幫助」、help 和 homevault 都能顯示指令。支援「天氣 台北」和位置訊息。chksys 用於 Linux 主機狀態查詢，可指定 LINE_NOTIFY_USER_ID。
+「幫助」、help 和 homevault 都能顯示指令。chksys 用於 Linux 主機狀態查詢，可指定 LINE_NOTIFY_USER_ID。
 scripts/line_rich_menu.py 會透過 LINE API 更換預設圖文選單，僅在要正式更新時執行。
 
 ## Temporary Public Tunnel

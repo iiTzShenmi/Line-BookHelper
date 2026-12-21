@@ -4,7 +4,8 @@ import os
 import shutil
 import subprocess
 
-from flask import Flask, request
+from flask import Flask, request, Response, abort
+from agent.features.book_images import fetch_image
 
 from agent.config import (
     auto_reload_enabled,
@@ -14,7 +15,7 @@ from agent.config import (
     tunnel_watchdog_state_file,
 )
 from agent.features.book_lookup import book_command
-from agent.features.weather import handle_city_weather, handle_location_weather
+
 from agent.platforms.line.messaging import (
     push_to_line,
     reply_to_line,
@@ -181,20 +182,8 @@ def _handle_chksys(reply_token, line_user_id):
         push_to_line(line_user_id, ack, logger)
 
 
-def _handle_weather_text(text, reply_token, line_user_id):
-    parts = text[2:].strip()
-    if parts:
-        reply = handle_city_weather(parts, logger)
-    else:
-        reply = handle_location_weather(None, logger)
-    if reply_token:
-        send_line_response(reply_token, line_user_id, reply, logger)
-    else:
-        logger.warning("skip_reply reason=missing_reply_token message_type=text")
-
-
 def _handle_help(reply_token, line_user_id):
-    reply = "支援指令：\n測試查詢 姓名（限指定群組）\n天氣 台北\n天氣\nchksys"
+    reply = "支援指令：\n查詢尺寸 姓名（限授權帳號或群組）\nchksys"
     if reply_token:
         send_line_response(reply_token, line_user_id, reply, logger)
 
@@ -231,30 +220,24 @@ def callback():
             result = book_command(source, message.get("text") or "", logger)
             if result is not None:
                 if result:
-                    reply_to_line(reply_token, [{"type": "text", "text": result}], logger)
+                    reply_to_line(reply_token, result if isinstance(result, list) else [{"type": "text", "text": result}], logger)
                 continue
             text = (message.get("text") or "").strip()
-            if text.startswith("天氣"):
-                _handle_weather_text(text, reply_token, line_user_id)
-            elif text.lower() == "chksys":
+            if text.lower() == "chksys":
                 _handle_chksys(reply_token, line_user_id)
             elif text.lower() in {"homevault", "help", "幫助"}:
                 _handle_help(reply_token, line_user_id)
             continue
 
-        if message_type == "location":
-            latitude = message.get("latitude")
-            longitude = message.get("longitude")
-            if latitude is None or longitude is None:
-                logger.warning("invalid_location_payload reason=missing_coordinates")
-                continue
-            reply = handle_location_weather((latitude, longitude), logger)
-            if reply_token:
-                send_line_response(reply_token, line_user_id, reply, logger)
-            else:
-                logger.warning("skip_reply reason=missing_reply_token message_type=location")
-
     return "OK"
+
+
+@app.get("/images/<key>.png")
+def book_image(key):
+    data = fetch_image(key)
+    if not data:
+        abort(404)
+    return Response(data, mimetype="image/png", headers={"Cache-Control": "private, no-store"})
 
 
 @app.route("/healthz", methods=["GET"])
